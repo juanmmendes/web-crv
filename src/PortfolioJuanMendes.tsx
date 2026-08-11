@@ -1,4 +1,12 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { dict, LANGS, type Lang } from "./i18n";
 import {
   motion,
   useMotionValue,
@@ -96,6 +104,87 @@ type BlogArticle = {
   tint: string;
 };
 
+/* ============================== IDIOMA ============================== */
+const STORAGE_KEY = "curriculo-lang";
+
+const LangContext = createContext<{
+  lang: Lang;
+  setLang: (l: Lang) => void;
+  t: (typeof dict)["pt"];
+}>({ lang: "pt", setLang: () => {}, t: dict.pt });
+
+/** Atalho usado por todas as seções. */
+const useT = () => useContext(LangContext);
+
+function LangProvider({ children }: { children: React.ReactNode }) {
+  const [lang, setLang] = useState<Lang>(() => {
+    if (typeof localStorage === "undefined") return "pt";
+    const salvo = localStorage.getItem(STORAGE_KEY) as Lang | null;
+    return salvo && salvo in dict ? salvo : "pt";
+  });
+
+  const t = dict[lang];
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY, lang);
+    // O idioma real do documento importa para leitor de tela, tradutor
+    // automático do navegador e indexação — não basta trocar o texto na tela.
+    document.documentElement.lang = t.htmlLang;
+    document.title = t.docTitle;
+  }, [lang, t]);
+
+  const valor = useMemo(() => ({ lang, setLang, t }), [lang, t]);
+  return <LangContext.Provider value={valor}>{children}</LangContext.Provider>;
+}
+
+/** Converte **assim** em negrito, para o texto traduzido não virar JSX. */
+function Rich({ text }: { text: string }) {
+  return (
+    <>
+      {text.split("**").map((parte, i) =>
+        i % 2 === 1 ? (
+          <strong key={i}>{parte}</strong>
+        ) : (
+          <React.Fragment key={i}>{parte}</React.Fragment>
+        )
+      )}
+    </>
+  );
+}
+
+function LangSwitch() {
+  const { lang, setLang, t } = useT();
+  return (
+    <div
+      role="group"
+      aria-label={t.nav.switchLabel}
+      className="flex items-center gap-0.5 rounded-lg border border-white/10 bg-white/[0.06] p-0.5"
+    >
+      {LANGS.map((l) => {
+        const ativo = l.code === lang;
+        return (
+          <button
+            key={l.code}
+            type="button"
+            onClick={() => setLang(l.code)}
+            title={l.title}
+            lang={l.code}
+            aria-pressed={ativo}
+            className={
+              "rounded-md px-2 py-1 text-[11px] font-semibold tracking-wide transition-colors " +
+              (ativo
+                ? "bg-white/15 text-white"
+                : "text-slate-300/70 hover:bg-white/10 hover:text-white")
+            }
+          >
+            {l.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 /* ============================== GITHUB ============================== */
 /**
  * Cache por URL, compartilhado entre as seções.
@@ -129,6 +218,14 @@ function ghFetch<T>(url: string): Promise<T> {
 // 🚀 Currículo Web — Juan Mendes (Mobile-First Overflow-Safe)
 
 export default function PortfolioJuanMendes() {
+  return (
+    <LangProvider>
+      <Pagina />
+    </LangProvider>
+  );
+}
+
+function Pagina() {
   const reduce = useReducedMotion();
   useHeavyScroll(!reduce);
 
@@ -708,11 +805,12 @@ function SectionTitle({ icon: Icon, title, subtitle }: SectionTitleProps) {
 
 /* ============================== NAV ============================== */
 function NavBar() {
+  const { t } = useT();
   const links = [
-    { href: "#projetos", label: "Projetos" },
-    { href: "#experiencia", label: "Experiência" },
-    { href: "#formacao", label: "Formação" },
-    { href: "#contatos", label: "Contato" },
+    { href: "#projetos", label: t.nav.projects },
+    { href: "#experiencia", label: t.nav.experience },
+    { href: "#formacao", label: t.nav.education },
+    { href: "#contatos", label: t.nav.contact },
   ];
 
   return (
@@ -733,35 +831,29 @@ function NavBar() {
                 Juan Mendes
               </span>
               <span className="hidden sm:block text-[11px] uppercase tracking-[0.18em] text-slate-400/80 truncate">
-                Automation Developer
+                {t.nav.role}
               </span>
             </span>
           </a>
 
-          <nav className="hidden sm:flex items-center gap-1 text-sm">
-            {links.map((l) => (
-              <a
-                key={l.href}
-                href={l.href}
-                className="relative px-3 py-2 rounded-lg text-slate-300/85 transition-colors hover:text-white
-                           after:absolute after:left-3 after:right-3 after:bottom-1.5 after:h-px
-                           after:origin-left after:scale-x-0 after:bg-gradient-to-r
-                           after:from-fuchsia-400/70 after:via-indigo-400/70 after:to-cyan-300/70
-                           after:transition-transform after:duration-300 hover:after:scale-x-100"
-              >
-                {l.label}
-              </a>
-            ))}
-          </nav>
-
-          <a
-            href="https://jotaflows.com.br/"
-            target="_blank"
-            rel="noreferrer"
-            className="sm:hidden inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs bg-white/10 hover:bg-white/20 transition"
-          >
-            <Globe className="w-3.5 h-3.5" /> JotaFlows
-          </a>
+          <div className="flex items-center gap-2 sm:gap-3">
+            <nav className="hidden sm:flex items-center gap-1 text-sm">
+              {links.map((l) => (
+                <a
+                  key={l.href}
+                  href={l.href}
+                  className="relative px-3 py-2 rounded-lg text-slate-300/85 transition-colors hover:text-white
+                             after:absolute after:left-3 after:right-3 after:bottom-1.5 after:h-px
+                             after:origin-left after:scale-x-0 after:bg-gradient-to-r
+                             after:from-fuchsia-400/70 after:via-indigo-400/70 after:to-cyan-300/70
+                             after:transition-transform after:duration-300 hover:after:scale-x-100"
+                >
+                  {l.label}
+                </a>
+              ))}
+            </nav>
+            <LangSwitch />
+          </div>
         </div>
       </div>
       {/* fio de luz sob o header, some conforme a página rola */}
@@ -805,6 +897,7 @@ function LogoJM({ size = 40 }: { size?: number }) {
 
 /* ============================== HERO ============================== */
 function Hero() {
+  const { t } = useT();
   return (
     <section id="topo" className="pt-8 md:pt-12">
       {/* Herói um pouco mais aceso que os demais: é o primeiro contato. */}
@@ -823,21 +916,17 @@ function Hero() {
               </span>
             </motion.h1>
             <p className="mt-3 text-base md:text-xl text-slate-200/90">
-              Automation Developer • n8n, AI Agents & API Integration
+              {t.hero.role}
             </p>
             <p className="mt-4 text-slate-200/85 leading-relaxed max-w-3xl">
-              Construo fluxos e agentes autônomos que rodam em produção,
-              integrando APIs, bancos de dados, CRMs e modelos de IA para
-              automatizar processos de ponta a ponta. Hoje faço isso na{" "}
-              <strong>Marinho Mendes Advogados</strong>, enquanto curso Sistemas
-              de Informação no UNASP.
+              <Rich text={t.hero.bio} />
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <a
                 href="#contatos"
                 className="inline-flex items-center gap-2 rounded-xl px-4 py-2 bg-indigo-600/90 hover:bg-indigo-500 transition shadow-lg"
               >
-                <Rocket className="w-4 h-4" /> Fale comigo
+                <Rocket className="w-4 h-4" /> {t.hero.cta}
               </a>
               <a
                 href="https://jotaflows.com.br/"
@@ -897,34 +986,35 @@ function AvatarOrb() {
 
 /* ============================== CONTATOS ============================== */
 function ContactStrip() {
+  const { t } = useT();
   const copy = (text: string) => navigator.clipboard?.writeText(text);
   return (
     <section id="contatos" className="mt-6">
       <Card>
         <SectionTitle
           icon={Network}
-          title="Contato e Redes"
-          subtitle="Networking e colaboração"
+          title={t.contact.title}
+          subtitle={t.contact.subtitle}
         />
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 min-w-0">
           <ContactItem
             icon={Mail}
-            label="E-mail"
+            label={t.contact.email}
             value="juan.zx016@gmail.com"
             href="mailto:juan.zx016@gmail.com"
           />
           <ContactItem
             icon={Phone}
-            label="Telefone"
+            label={t.contact.phone}
             value="(19) 99979-1601"
             href="tel:+5519999791601"
           />
           <ContactItem
             icon={MessageCircle}
-            label="Discord"
+            label={t.contact.discord}
             value="724413788203253773"
             onClick={() => copy("724413788203253773")}
-            tooltip="Copiar ID"
+            tooltip={t.contact.copyId}
           />
           <ContactItem
             icon={Linkedin}
@@ -940,8 +1030,8 @@ function ContactStrip() {
           />
           <ContactItem
             icon={Gamepad2}
-            label="Steam"
-            value="Perfil"
+            label={t.contact.steam}
+            value={t.contact.steamValue}
             href="https://steamcommunity.com/profiles/76561199305304396"
           />
         </div>
@@ -985,35 +1075,27 @@ function ContactItem({
 /* Um único lugar para stack. Antes isso vivia em quatro listas quase iguais
    (marquee, grade "Stack & Foco", chips de linguagens e chips de áreas). */
 function TechStack() {
-  const groups: { icon: React.ComponentType<{ className?: string }>; title: string; items: string[] }[] = [
-    {
-      icon: Bot,
-      title: "Automação & IA",
-      items: ["n8n", "AI Agents", "Claude / GPT", "Webhooks", "OAuth 2.0"],
-    },
-    {
-      icon: Code2,
-      title: "Back-end",
-      items: ["Node.js", "TypeScript", "Python", "APIs RESTful", "Django / Flask"],
-    },
-    {
-      icon: Database,
-      title: "Dados",
-      items: ["PostgreSQL", "Supabase", "SQL", "ETL", "Power BI"],
-    },
-    {
-      icon: Boxes,
-      title: "Front-end & Infra",
-      items: ["React", "Next.js", "Angular", "Tailwind", "Docker", "CI/CD"],
-    },
+  const { t } = useT();
+  // Os nomes das tecnologias não mudam de idioma; só os títulos dos grupos.
+  const icons = [Bot, Code2, Database, Boxes];
+  const itemsPorGrupo = [
+    ["n8n", "AI Agents", "Claude / GPT", "Webhooks", "OAuth 2.0"],
+    ["Node.js", "TypeScript", "Python", "APIs RESTful", "Django / Flask"],
+    ["PostgreSQL", "Supabase", "SQL", "ETL", "Power BI"],
+    ["React", "Next.js", "Angular", "Tailwind", "Docker", "CI/CD"],
   ];
+  const groups = t.stack.groups.map((title, i) => ({
+    icon: icons[i],
+    title,
+    items: itemsPorGrupo[i],
+  }));
 
   return (
     <Card>
       <SectionTitle
         icon={TerminalSquare}
-        title="Com o que eu construo"
-        subtitle="O que eu utilizo no meu dia a dia"
+        title={t.stack.title}
+        subtitle={t.stack.subtitle}
       />
       {/* Chips compactas de propósito: são elas que quebram em mais linhas
           quando a coluna estreita, e era esse crescimento que empurrava a
@@ -1046,6 +1128,7 @@ function TechStack() {
 
 /* ============================== PROJETOS EM DESTAQUE (GitHub) ============================== */
 function ProjectsFromGitHub({ username }: { username: string }) {
+  const { t, lang } = useT();
   const [user, setUser] = useState<GitHubUser | null>(null);
   const [repos, setRepos] = useState<GitHubRepo[]>([]);
   const [loading, setLoading] = useState(true);
@@ -1095,8 +1178,12 @@ function ProjectsFromGitHub({ username }: { username: string }) {
       <Card>
         <SectionTitle
           icon={Github}
-          title="Projetos em Destaque (GitHub)"
-          subtitle={user ? `@${user.login} • ${user.public_repos} repositórios` : "Integração via API pública do GitHub"}
+          title={t.projects.title}
+          subtitle={
+            user
+              ? `@${user.login} • ${user.public_repos} ${t.projects.repos}`
+              : t.projects.fallbackSubtitle
+          }
         />
         {loading ? (
           /* Esqueleto com a mesma forma dos 6 cartões reais: a altura da página
@@ -1117,16 +1204,14 @@ function ProjectsFromGitHub({ username }: { username: string }) {
              cota, é melhor mandar a pessoa para o perfil do que deixar um
              bloco vazio dando a impressão de que não existe projeto nenhum. */
           <div className="rounded-2xl p-6 bg-white/5 border border-white/10 text-center">
-            <p className="text-sm text-slate-300/90">
-              O GitHub limitou as consultas deste endereço por agora.
-            </p>
+            <p className="text-sm text-slate-300/90">{t.projects.rateLimited}</p>
             <a
               href="https://github.com/juanmmendes?tab=repositories"
               target="_blank"
               rel="noreferrer"
               className="mt-3 inline-flex items-center gap-2 rounded-lg px-3 py-1.5 bg-indigo-600/90 hover:bg-indigo-500 transition shadow text-sm"
             >
-              <Github className="w-3.5 h-3.5" /> Ver os repositórios no GitHub
+              <Github className="w-3.5 h-3.5" /> {t.projects.openGithub}
             </a>
           </div>
         ) : (
@@ -1142,7 +1227,7 @@ function ProjectsFromGitHub({ username }: { username: string }) {
                   {/* line-clamp: uma descrição longa no GitHub esticava só um
                       cartão e quebrava o alinhamento da grade inteira. */}
                   <p className="relative text-sm text-slate-300/90 mt-1 break-words line-clamp-3">
-                    {repo.description || "Sem descrição."}
+                    {repo.description || t.projects.noDescription}
                   </p>
                   <div className="relative mt-3 text-xs flex flex-wrap items-center gap-3 text-slate-300/80">
                     <span>
@@ -1150,7 +1235,10 @@ function ProjectsFromGitHub({ username }: { username: string }) {
                     </span>
                     <span>⬚ {repo.forks_count}</span>
                     {repo.language ? <span>⌘ {repo.language}</span> : null}
-                    <span className="ml-auto">Atualizado {new Date(repo.pushed_at).toLocaleDateString("pt-BR")}</span>
+                    <span className="ml-auto">
+                      {t.projects.updated}{" "}
+                      {new Date(repo.pushed_at).toLocaleDateString(dict[lang].htmlLang)}
+                    </span>
                   </div>
                 </div>
               </a>
@@ -1164,6 +1252,7 @@ function ProjectsFromGitHub({ username }: { username: string }) {
 
 /* ============================== LINGUAGENS EM EVIDÊNCIA ============================== */
 function TopLanguages({ username }: { username: string }) {
+  const { t } = useT();
   const [repos, setRepos] = useState<GitHubRepo[]>([]);
   useEffect(() => {
     fetch(`https://api.github.com/users/${username}/repos?per_page=100`)
@@ -1181,7 +1270,7 @@ function TopLanguages({ username }: { username: string }) {
 
   return (
     <Card>
-      <SectionTitle icon={Palette} title="Linguagens em Evidência" subtitle="Distribuição por repositórios" />
+      <SectionTitle icon={Palette} title={t.languagesCard.title} subtitle={t.languagesCard.subtitle} />
       {/* min-h reserva o espaço das 6 barras: nada pula quando o fetch volta */}
       <div className="space-y-3 min-w-0 min-h-[13.5rem]">
         {langCount.map(([lang, count]) => (
@@ -1199,7 +1288,7 @@ function TopLanguages({ username }: { username: string }) {
           </div>
         ))}
         {langCount.length === 0 && (
-          <div className="text-sm text-slate-300/80">Sem dados de linguagens disponíveis.</div>
+          <div className="text-sm text-slate-300/80">{t.languagesCard.empty}</div>
         )}
       </div>
     </Card>
@@ -1208,43 +1297,13 @@ function TopLanguages({ username }: { username: string }) {
 
 /* ============================== EXPERIÊNCIA ============================== */
 function Experience() {
-  const items = [
-    {
-      title: "Desenvolvedor de software na Marinho Mendes Advogados",
-      period: "jun/2025 até hoje",
-      location: "Campinas/SP",
-      bullets: [
-        "Arquitetando automações jurídicas com Node.js/TypeScript, PostgreSQL (Supabase) e N8N.",
-        "Implementação de arquitetura orientada a eventos e microserviços para otimização operacional.",
-        "Stack: Node.js • PostgreSQL • N8N • Docker • RESTful APIs • WebHooks • OAuth 2.0.",
-        "Arquitetura: Event Sourcing • DDD • CI/CD • Filas • Integração Multicanal.",
-      ],
-    },
-    {
-      title: "Auxiliar administrativo no Condomínio Monterrey Reserva",
-      period: "out/2024 a jun/2025",
-      location: "Monte Mor/SP",
-      bullets: [
-        "Atendimento a condôminos e fornecedores; suporte administrativo, financeiro e operacional.",
-        "Organização de contratos, relatórios e correspondências; apoio a assembleias e reuniões.",
-        "Acompanhamento de serviços terceirizados e rotinas de manutenção das áreas comuns.",
-      ],
-    },
-    {
-      title: "Estagiário de TI no UNASP Hortolândia",
-      period: "jan/2022 a nov/2024",
-      location: "Hortolândia/SP",
-      bullets: [
-        "Participação em manutenção de sistemas, suporte a hardware/software e atendimento a usuários.",
-        "Aplicação prática de conhecimentos e fortalecimento de trabalho em equipe e resolução de problemas.",
-      ],
-    },
-  ];
+  const { t } = useT();
+  const items = t.experience.jobs;
 
   return (
     <section id="experiencia">
       <Card>
-        <SectionTitle icon={BriefcaseIcon} title="Experiência" />
+        <SectionTitle icon={BriefcaseIcon} title={t.experience.title} />
         <div className="space-y-5 min-w-0">
           {items.map((it, idx) => (
             <div key={idx} className="relative pl-5 border-l border-white/10 min-w-0">
@@ -1284,52 +1343,43 @@ function BriefcaseIcon(props: React.SVGProps<SVGSVGElement>) {
 
 /* ============================== BLOG ============================== */
 function BlogArticles() {
-  const articles: BlogArticle[] = [
+  const { t } = useT();
+  /* URL, ícone e cor da capa não mudam de idioma; título, resumo e tags vêm
+     do dicionário. Os artigos em si continuam publicados em português. */
+  const fixos = [
     {
-      title: "Ransomware e Vazamento de Dados: como proteger sua organização",
       url: "https://www.marinhomendes.adv.br/blog/ransomware-e-vazamento-de-dados/",
-      excerpt:
-        "O que acontece depois do sequestro dos dados: do primeiro acesso indevido ao dever de comunicar a ANPD e os titulares.",
-      tags: ["Segurança", "LGPD", "Risco"],
       Icon: Lock,
       tint: "from-rose-500/25 via-orange-400/15 to-amber-300/10",
     },
     {
-      title: "LGPD na Era da IA Generativa: riscos, limites e boas práticas",
       url: "https://www.marinhomendes.adv.br/blog/lgpd-na-era-da-ia-generativa/",
-      excerpt:
-        "Onde a base legal para tratar dados pessoais esbarra em modelos que aprendem com tudo que recebem.",
-      tags: ["LGPD", "IA", "Governança"],
       Icon: Shield,
       tint: "from-violet-500/25 via-indigo-400/15 to-sky-300/10",
     },
     {
-      title: "O uso da IA Generativa: como garantir a segurança e a precisão?",
       url: "https://www.marinhomendes.adv.br/blog/ia-direito-seguranca/",
-      excerpt:
-        "Alucinação de modelo em contexto jurídico não é curiosidade técnica: é risco de peça errada protocolada.",
-      tags: ["LGPD", "Compliance"],
       Icon: FileText,
       tint: "from-emerald-500/25 via-teal-400/15 to-cyan-300/10",
     },
     {
-      title: "Advocacia & Tecnologia: visão prática",
       url: "https://www.marinhomendes.adv.br/blog/advocacia-e-tecnologia/",
-      excerpt:
-        "O que realmente muda na rotina do escritório quando a automação entra, e o que continua sendo trabalho humano.",
-      tags: ["Tecnologia", "Prática Jurídica"],
       Icon: Newspaper,
       tint: "from-fuchsia-500/25 via-purple-400/15 to-indigo-300/10",
     },
   ];
+  const articles: BlogArticle[] = t.blog.articles.map((a, i) => ({
+    ...a,
+    ...fixos[i],
+  }));
 
   return (
     <section id="blog">
       <Card>
         <SectionTitle
           icon={Newspaper}
-          title="Artigos do Blog"
-          subtitle="Textos que escrevi sobre LGPD, segurança e IA. Boa leitura."
+          title={t.blog.title}
+          subtitle={t.blog.subtitle}
         />
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 min-w-0">
           {articles.map(({ title, url, excerpt, tags, Icon, image, tint }, i) => (
@@ -1371,7 +1421,7 @@ function BlogArticles() {
                     {excerpt}
                   </p>
                   <span className="mt-auto pt-3 inline-flex items-center gap-1.5 text-xs text-indigo-300/90">
-                    Ler artigo <ExternalLink className="w-3 h-3" />
+                    {t.blog.read} <ExternalLink className="w-3 h-3" />
                   </span>
                 </div>
               </article>
@@ -1385,45 +1435,35 @@ function BlogArticles() {
 
 /* ============================== FORMAÇÃO ============================== */
 function Education() {
+  const { t } = useT();
   return (
     <section id="formacao">
       <Card>
-        <SectionTitle icon={HatIcon} title="Formação Acadêmica" />
+        <SectionTitle icon={HatIcon} title={t.education.title} />
         <ul className="space-y-4 min-w-0">
           <li>
-            <div className="font-semibold break-words">Bacharelado em Sistemas da Informação (em curso)</div>
-            <div className="text-sm text-slate-300/80">Centro Universitário Adventista de São Paulo, fev/2025 a dez/2028</div>
+            <div className="font-semibold break-words">{t.education.bachelor}</div>
+            <div className="text-sm text-slate-300/80">{t.education.bachelorAt}</div>
           </li>
           <li>
-            <div className="font-semibold break-words">Técnico Integrado em Ciências da Computação e Informática</div>
-            <div className="text-sm text-slate-300/80">Centro Universitário Adventista de São Paulo, jan/2022 a dez/2024</div>
+            <div className="font-semibold break-words">{t.education.technical}</div>
+            <div className="text-sm text-slate-300/80">{t.education.technicalAt}</div>
 
-            {/* PROJETO DE TCC — Quick Location */}
+            {/* PROJETO DE TCC: Quick Location */}
             <div className="mt-3 rounded-xl border border-white/10 bg-white/5 p-4">
               <div className="flex items-center gap-2 mb-1">
-                <QrCode className="w-4 h-4 text-indigo-300" />
-                <span className="font-semibold">Projeto de TCC: Quick Location (Controle de Acesso por QR Code)</span>
-              
+                <QrCode className="w-4 h-4 text-indigo-300 shrink-0" />
+                <span className="font-semibold">{t.education.tccTitle}</span>
               </div>
               <p className="text-sm text-slate-200/90 leading-relaxed">
-                Desenvolvi uma plataforma web de <strong>check-in/out por QR Code</strong> com <strong>rastreamento em tempo real</strong>, trilha de auditoria e painéis de presença, com foco em <strong>segurança, escalabilidade e usabilidade</strong>.
+                <Rich text={t.education.tccIntro} />
               </p>
               <ul className="mt-2 text-sm list-disc pl-5 space-y-1 text-slate-200/90">
-                <li>
-                  <strong>Arquitetura e MVP:</strong> full-stack em <strong>arquitetura MVC</strong> (PHP, Node.js/Express, HTML/CSS/JS, BD relacional) e <strong>MVP já publicado e funcional</strong>, com landing e planos.
-                </li>
-                <li>
-                  <strong>Dados & SQL:</strong> consultas para presença/ausência, entradas sem saída e inconsistências.
-                </li>
-                <li>
-                  <strong>Segurança:</strong> HTTPS, criptografia em repouso (AES-256), MFA, RBAC, logging e monitoramento.
-                </li>
-                <li>
-                  <strong>Mapas & QR:</strong> Leaflet/Google Maps + QRCode.js/ZXing; visualização espacial e rastreio em tempo real.
-                </li>
-                <li>
-                  <strong>Operação & relatórios:</strong> permanência, rotas, áreas visitadas; rotinas administrativas e pontos de instalação de QR.
-                </li>
+                {t.education.tccBullets.map((b, i) => (
+                  <li key={i}>
+                    <Rich text={b} />
+                  </li>
+                ))}
               </ul>
               <div className="mt-3 flex flex-wrap gap-2">
                 <span className="text-[11px] px-2 py-0.5 rounded-full bg-white/10 border border-white/10">PHP (MVC)</span>
@@ -1441,7 +1481,7 @@ function Education() {
                   rel="noreferrer"
                   className="inline-flex items-center gap-2 rounded-lg px-3 py-1.5 bg-indigo-600/90 hover:bg-indigo-500 transition shadow"
                 >
-                  <ExternalLink className="w-3.5 h-3.5" /> Ver site / demo
+                  <ExternalLink className="w-3.5 h-3.5" /> {t.education.demo}
                 </a>
               </div>
             </div>
@@ -1470,19 +1510,13 @@ function HatIcon(props: React.SVGProps<SVGSVGElement>) {
  * app aprovado) e 403 na interna, e num site estático não há onde guardar
  * segredo. O conteúdo abaixo é o texto real do perfil, mantido à mão.
  */
-const LINKEDIN = {
-  headline: "Automation Developer | n8n, AI Agents & API Integration",
-  /* Curto de propósito: o parágrafo tem line-clamp-4 para segurar a altura do
-     cartão, e é o convite do fim que sumiria se o texto passasse disso. */
-  about:
-    "Lá eu publico os bastidores das automações que coloco no ar. Chega junto para trocar ideia. Vamos nos conectar.",
-  empresa: "Marinho Mendes Advogados",
-};
+const LINKEDIN = { empresa: "Marinho Mendes Advogados" };
 
 function LinkedInBadge({ vanity = "juan-mendes-739084273" }: { vanity?: string }) {
+  const { t } = useT();
   return (
     <Card grow>
-      <SectionTitle icon={Linkedin} title="LinkedIn" subtitle="Onde eu escrevo sobre o que construo" />
+      <SectionTitle icon={Linkedin} title={t.linkedin.title} subtitle={t.linkedin.subtitle} />
 
       <div
         id="linkedin-glass"
@@ -1501,7 +1535,7 @@ function LinkedInBadge({ vanity = "juan-mendes-739084273" }: { vanity?: string }
               <Linkedin className="h-3.5 w-3.5 shrink-0 text-[#0a66c2]" />
             </div>
             <div className="mt-0.5 text-[13px] leading-snug text-slate-300/85">
-              {LINKEDIN.headline}
+              {t.linkedin.headline}
             </div>
           </div>
         </div>
@@ -1513,7 +1547,7 @@ function LinkedInBadge({ vanity = "juan-mendes-739084273" }: { vanity?: string }
             estreita e empurra o cartão para baixo da Experiência justamente
             nas larguras menores. Com teto, a folga fica para o grow absorver. */}
         <p className="mt-4 line-clamp-4 border-l-2 border-[#0a66c2]/50 pl-3 text-[13px] leading-relaxed text-slate-300/80">
-          {LINKEDIN.about}
+          {t.linkedin.about}
         </p>
 
         {/* mt-auto encosta o rodapé do cartão na base quando ele estica */}
@@ -1528,7 +1562,7 @@ function LinkedInBadge({ vanity = "juan-mendes-739084273" }: { vanity?: string }
             rel="noreferrer"
             className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.06] px-3 py-2 text-sm transition-colors hover:border-white/20 hover:bg-white/10"
           >
-            Vamos nos conectar <ExternalLink className="h-3.5 w-3.5 opacity-70" />
+            {t.linkedin.cta} <ExternalLink className="h-3.5 w-3.5 opacity-70" />
           </a>
         </div>
       </div>
@@ -1538,13 +1572,11 @@ function LinkedInBadge({ vanity = "juan-mendes-739084273" }: { vanity?: string }
 
 /* ============================== SERVIÇOS ============================== */
 function Services() {
+  const { t } = useT();
   return (
     <Card>
-      <SectionTitle icon={Globe} title="JotaFlows" subtitle="Meu site de serviços de automação" />
-      <p className="text-sm text-slate-200/90 leading-relaxed">
-        Onde eu atendo quem precisa tirar processo manual do caminho: fluxos em
-        n8n, integrações entre sistemas e agentes de IA rodando em produção.
-      </p>
+      <SectionTitle icon={Globe} title={t.services.title} subtitle={t.services.subtitle} />
+      <p className="text-sm text-slate-200/90 leading-relaxed">{t.services.text}</p>
       <a
         href="https://jotaflows.com.br/"
         target="_blank"
@@ -1559,6 +1591,7 @@ function Services() {
 
 /* ============================== CONQUISTAS (GitHub) ============================== */
 function Achievements({ username }: { username: string }) {
+  const { t } = useT();
   const [data, setData] = useState<AchievementsData | null>(null);
   const [commits, setCommits] = useState<number | null>(null);
 
@@ -1602,12 +1635,12 @@ function Achievements({ username }: { username: string }) {
 
   return (
     <Card>
-      <SectionTitle icon={Trophy} title="Conquistas & Números" subtitle="GitHub em tempo real" />
+      <SectionTitle icon={Trophy} title={t.achievements.title} subtitle={t.achievements.subtitle} />
       <div className="grid grid-cols-2 gap-3 min-w-0" id="achievements-stats">
-        <Stat label="Commits (12 meses)" value={commitCount} />
-        <Stat label="Repositórios" value={repos} />
-        <Stat label="Followers" value={followers} />
-        <Stat label="No GitHub desde" value={since} />
+        <Stat label={t.achievements.commits} value={commitCount} />
+        <Stat label={t.achievements.repos} value={repos} />
+        <Stat label={t.achievements.followers} value={followers} />
+        <Stat label={t.achievements.since} value={since} />
       </div>
     </Card>
   );
@@ -1624,91 +1657,67 @@ function Stat({ label, value }: { label: string; value: React.ReactNode }) {
 
 /* ============================== FOOTER ============================== */
 function Footer() {
+  const { t } = useT();
   return (
     <div className="py-14 text-center text-xs text-slate-400/70">
-      © {new Date().getFullYear()} Juan Mendes. Feito com muito Red Bull e cuidado.
+      © {new Date().getFullYear()} Juan Mendes. {t.footer}
     </div>
   );
 }
 
 /* ============================== SOBRE MIM + CERTIFICAÇÕES ============================== */
 function AboutMe() {
+  const { t } = useT();
   // Emissor sai do item e vira cabeçalho: eram 11 linhas repetindo o mesmo nome.
-  const certificates = [
-    "Administrando Banco de Dados",
-    "Implementação de Banco de Dados",
-    "Análise de Dados no Power BI",
-    "Visualizando Dados no Power BI",
-    "Inteligência Artificial e o Novo Contexto da Cultura Digital",
-    "IA para seu Novo Emprego: do Currículo à Entrevista",
-    "Lei Geral de Proteção de Dados (LGPD)",
-    "Segurança em Tecnologia da Informação",
-    "SharePoint",
-    "Oficina de Língua Portuguesa (Gramática)",
-    "Curso Postura e Imagem Profissional",
-  ];
+  const certificates = t.about.certList;
 
   return (
     <section className="mt-6">
       <Card>
-        <SectionTitle icon={Sparkles} title="Sobre mim" subtitle="O que eu venho entregando, e o que ainda estou aprendendo" />
+        <SectionTitle icon={Sparkles} title={t.about.title} subtitle={t.about.subtitle} />
         {/* items-start impede que a coluna curta seja esticada; o balanço vem
             de mover as soft skills para o lado esquerdo, que sobrava espaço. */}
         <div className="grid lg:grid-cols-3 gap-6 min-w-0 items-start">
           <div className="lg:col-span-2 space-y-3 min-w-0">
-            <p className="text-slate-200/90 leading-relaxed">
-              Comecei em suporte e hardware, passei por dados e hoje trabalho
-              ligando sistemas que não foram feitos para conversar entre si.
-              O que me interessa é processo manual virando fluxo que roda
-              sozinho e continua rodando quando ninguém está olhando.
-            </p>
+            <p className="text-slate-200/90 leading-relaxed">{t.about.bio}</p>
 
             <div className="rounded-xl p-4 bg-white/5 border border-white/10">
-              <div className="text-xs uppercase tracking-wider text-slate-300/80 mb-2">Entregas recentes</div>
+              <div className="text-xs uppercase tracking-wider text-slate-300/80 mb-2">{t.about.deliveries}</div>
               <ul className="list-disc pl-5 space-y-1 text-sm text-slate-200/90">
-                <li>
-                  Fluxos e agentes em <strong>n8n</strong> com OAuth2 e captura
-                  multicanal (WhatsApp, Sheets, APIs internas).
-                </li>
-                <li>
-                  APIs <strong>REST</strong> em Node.js/TypeScript sobre{" "}
-                  <strong>PostgreSQL</strong>, com logs estruturados e filas.
-                </li>
-                <li>
-                  Pipelines de dados e painéis que respondem perguntas de
-                  operação.
-                </li>
+                {t.about.deliveryList.map((d, i) => (
+                  <li key={i}>
+                    <Rich text={d} />
+                  </li>
+                ))}
               </ul>
             </div>
 
             <div className="rounded-xl p-4 bg-white/5 border border-white/10">
-              <div className="text-xs uppercase tracking-wider text-slate-300/80 mb-2">Idiomas</div>
+              <div className="text-xs uppercase tracking-wider text-slate-300/80 mb-2">{t.about.languages}</div>
               <div className="flex flex-wrap gap-2 text-sm">
-                <span className="px-2.5 py-1 rounded-full bg-white/10">Português (nativo)</span>
-                <span className="px-2.5 py-1 rounded-full bg-white/10">Inglês (conversacional)</span>
-                <span className="px-2.5 py-1 rounded-full bg-white/10">Espanhol (conversacional)</span>
+                {t.about.langList.map((l) => (
+                  <span key={l} className="px-2.5 py-1 rounded-full bg-white/10">
+                    {l}
+                  </span>
+                ))}
               </div>
             </div>
 
             <div className="rounded-xl p-4 bg-white/5 border border-white/10">
-              <div className="text-xs uppercase tracking-wider text-slate-300/80 mb-3">Soft skills</div>
+              <div className="text-xs uppercase tracking-wider text-slate-300/80 mb-3">{t.about.soft}</div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
-                {[
-                  { icon: MessagesSquare, label: "Comunicação" },
-                  { icon: Users, label: "Colaboração" },
-                  { icon: Puzzle, label: "Resolução de Problemas" },
-                  { icon: Lightbulb, label: "Curiosidade Técnica" },
-                  { icon: ScanSearch, label: "Atenção a Detalhes" },
-                  { icon: Brain, label: "Pensamento Analítico" },
-                ].map((s) => (
-                  <div
-                    key={s.label}
-                    className="flex items-center gap-2.5 rounded-lg bg-white/5 border border-white/10 px-3 py-2"
-                  >
-                    <s.icon className="h-4 w-4 shrink-0 text-indigo-300" />
-                    <span className="break-words">{s.label}</span>
-                  </div>
-                ))}
+                {t.about.softList.map((label, i) => {
+                  const Icone = [MessagesSquare, Users, Puzzle, Lightbulb, ScanSearch, Brain][i];
+                  return (
+                    <div
+                      key={label}
+                      className="flex items-center gap-2.5 rounded-lg bg-white/5 border border-white/10 px-3 py-2"
+                    >
+                      <Icone className="h-4 w-4 shrink-0 text-indigo-300" />
+                      <span className="break-words">{label}</span>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -1718,10 +1727,10 @@ function AboutMe() {
             <div className="rounded-xl p-4 bg-white/5 border border-white/10">
               <div className="flex items-center gap-2">
                 <BadgeCheck className="w-4 h-4 text-emerald-300 shrink-0" />
-                <h4 className="font-semibold">Certificações</h4>
+                <h4 className="font-semibold">{t.about.certs}</h4>
               </div>
               <div className="text-[12px] text-slate-300/80 mb-3 mt-0.5">
-                {certificates.length} cursos pela Fundação Bradesco
+                {certificates.length} {t.about.certsFrom}
               </div>
               <ul className="space-y-1.5 text-sm">
                 {certificates.map((name) => (
