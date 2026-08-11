@@ -1,69 +1,48 @@
-# React + TypeScript + Vite
+# Currículo web | Juan Mendes
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Meu currículo em página única. Os projetos, as linguagens e a contagem de commits vêm da API pública do GitHub, então a página se atualiza sozinha conforme eu trabalho.
 
-Currently, two official plugins are available:
+**No ar:** https://juanmmendes.github.io/web-crv/
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## Rodando localmente
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default tseslint.config([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      ...tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      ...tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      ...tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+npm install
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+Abre em `http://localhost:5173/web-crv/`. A barra final importa, porque o `base` do Vite é `/web-crv/`.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+Outros comandos:
 
-export default tseslint.config([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+npm run build     # gera a dist/
+npm run preview   # serve a dist/ localmente
+npm run lint
 ```
+
+## Stack
+
+React 19, TypeScript, Vite, Tailwind 4 e Framer Motion.
+
+## Estrutura
+
+Quase tudo vive em `src/PortfolioJuanMendes.tsx`. As seções são componentes dentro desse arquivo, e `Card` é o wrapper que dá o vidro, o tilt no mouse e a animação de entrada.
+
+## Como as seções pegam dados
+
+Quatro seções consomem o GitHub, mas as requisições passam por um cache por URL (`ghFetch`), então cada endpoint é chamado uma vez por carregamento. Sem isso a página gastaria 6 requisições de uma cota anônima de 60 por hora.
+
+A vitrine de projetos filtra por descrição: repositório sem descrição real não aparece. A foto vem de `github.com/juanmmendes.png`, que não consome cota, e por isso continua carregando mesmo quando a API responde 403.
+
+Os dados do LinkedIn estão fixos no objeto `LINKEDIN`, no mesmo arquivo. Não dá para buscar automaticamente: a API oficial exige OAuth com app aprovado e o CORS bloquearia a chamada num site estático.
+
+## Animação e rolagem
+
+O parallax usa `animation-timeline: view()`, que roda no compositor. Onde o navegador não suporta, a revelação cai para uma versão em JavaScript que só faz aparecer, sem flutuar.
+
+A rolagem tem inércia: a roda define um alvo e a página persegue esse alvo. Vale só para mouse, porque em telas de toque o sistema já tem inércia própria. Tudo respeita `prefers-reduced-motion`.
+
+## Deploy
+
+Push na `main` dispara o workflow em `.github/workflows/deploy.yml`, que builda e publica no GitHub Pages.
